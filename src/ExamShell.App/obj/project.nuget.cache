@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "4jya6iimo/I=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Mageesh Aravind S\\Documents\\Project Rei\\src\\ExamShell.App\\ExamShell.App.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\microsoft.web.webview2\\1.0.4129.50\\microsoft.web.webview2.1.0.4129.50.nupkg.sha512",
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.codedom\\8.0.0\\system.codedom.8.0.0.nupkg.sha512",
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.management\\8.0.0\\system.management.8.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}

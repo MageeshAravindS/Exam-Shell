@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "primaryUrl": "https://ps.bitsathy.ac.in",
+  "allowedAuthDomains": [
+    "accounts.google.com",
+    "accounts.google.co.in",
+    "accounts.youtube.com",
+    "*.google.com",
+    "*.google.co.in",
+    "*.google.*",
+    "*.googleapis.com",
+    "*.gstatic.com",
+    "*.googleusercontent.com",
+    "*.boxicons.com",
+    "*.cloudflareinsights.com",
+    "*.g.doubleclick.net"
+  ],
+  "debugMode": false,
+  "debugAllowedApps": [
+    {
+      "name": "VS Code",
+      "path": "C:\\Program Files\\Microsoft VS Code\\Code.exe",
+      "sha256": ""
+    },
+    {
+      "name": "Calculator",
+      "path": "C:\\Windows\\System32\\calc.exe",
+      "sha256": ""
+    }
+  ],
+  "hotkeysBlocked": [
+    "Alt\u002BTab",
+    "Win",
+    "Alt\u002BF4",
+    "Ctrl\u002BEsc",
+    "Ctrl\u002BShift\u002BEsc",
+    "Ctrl\u002BP"
+  ],
+  "singleMonitorOnly": true,
+  "blockUsbStorage": false,
+  "wipeProfileOnExit": true,
+  "signature": "DD0E03676F6583229966EB17379CC4A2FAF3A17B2F29C95C09D5B1AA4D0D4565"
+}

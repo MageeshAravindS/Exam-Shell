@@ -1,0 +1,15 @@
+# ExamShell Threat Model & Security Mitigations
+
+| Threat Vector | Attack Mechanism | Countermeasure / Mitigation | Layer / Module |
+|---|---|---|---|
+| **OS Navigation Escape** | Pressing `Alt+Tab`, `Win Key`, `Alt+F4`, `Ctrl+Esc`, `Ctrl+Shift+Esc` to switch out of exam. | Low-level keyboard hook (`WH_KEYBOARD_LL`) intercepting virtual keys and returning `1` to suppress message dispatch. | `ExamShell.Core/LowLevelKeyboardHook` |
+| **Secure Attention Sequence (`Ctrl+Alt+Del`)** | Hardware/Winlogon interrupt bypassing user-mode keyboard hooks. | Blocked via dedicated kernel keyboard filter driver integration (`IKeyboardFilterDriver`) and Local Group Policies (`DisableTaskMgr`, `DisableLockWorkstation`). | Kernel Filter Driver / Local GPO |
+| **System Tools Access** | Launching Task Manager, Run Dialog, or Control Panel. | GPO policies applied to the `examuser` account; process watcher actively killing unauthorized process handles. | GPO & `ExamShell.Core/ProcessWatcher` |
+| **Multi-Monitor Cheating** | Displaying unauthorized materials or proctor bypass on second screen. | Active screen enumeration (`SM_CMONITORS`); blocks exam entry with `ViolationOverlay` if `>1` screen detected. | `ExamShell.Core/EnvironmentGuard` |
+| **Remote Screen Sharing** | Screen sharing or remote control via TeamViewer, AnyDesk, Chrome Remote Desktop, Parsec, RustDesk, VNC, RDP. | Detection of `SM_REMOTESESSION` and process scanning against 16+ known remote control signatures. | `ExamShell.Core/EnvironmentGuard` |
+| **USB Data Exfiltration** | Copying questions/data to external flash drives. | Registry setting `USBSTOR\Start=4` applied at session start. | `ExamShell.Core/EnvironmentGuard` |
+| **Unauthorized Subresource Exfiltration** | Web page loading remote JavaScript or sending student data via external XHR/fetch endpoints. | WebResourceRequested filter on `*` blocking all external subresources with HTTP 403 Forbidden unless matched by `DomainMatcher`. | `ExamShell.App/MainWindow` & `DomainMatcher` |
+| **Arbitrary Popups** | Malicious or unexpected link opening external browser windows. | `NewWindowRequested` strictly gated to Google OAuth authentication endpoints only; all others rejected. | `ExamShell.App/OAuthPopupWindow` |
+| **Configuration Tampering** | Student modifying JSON config to bypass restrictions. | HMAC-SHA256 signature verification over canonical JSON structure; startup fails closed on mismatch. | `ExamShell.Core/ConfigService` |
+| **Auxiliary App Abuse** | Replacing whitelisted tool with unauthorized binary. | Path validation and mandatory SHA-256 binary hash verification; processes sandboxed in Win32 Job Object with `KILL_ON_JOB_CLOSE`. | `ExamShell.Core/DebugAppLauncher` & `JobObjectManager` |
+| **Shell Crash / Forced Termination** | Student attempting to kill `ExamShell.App.exe` to access Windows desktop. | `ExamShell.Watchdog` Windows Service (running as `LocalSystem`) detects termination and relaunches the shell within 2s. | `ExamShell.Watchdog/Worker` |

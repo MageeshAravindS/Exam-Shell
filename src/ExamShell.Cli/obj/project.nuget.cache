@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "7Y/H9JG+VTI=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Mageesh Aravind S\\Documents\\Project Rei\\src\\ExamShell.Cli\\ExamShell.Cli.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.codedom\\8.0.0\\system.codedom.8.0.0.nupkg.sha512",
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.commandline\\3.0.0-preview.7.26381.103\\system.commandline.3.0.0-preview.7.26381.103.nupkg.sha512",
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.management\\8.0.0\\system.management.8.0.0.nupkg.sha512",
+    "C:\\Users\\Mageesh Aravind S\\.nuget\\packages\\system.memory\\4.6.3\\system.memory.4.6.3.nupkg.sha512"
+  ],
+  "logs": []
+}

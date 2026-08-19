@@ -1,0 +1,134 @@
+<Window x:Class="ExamShell.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        mc:Ignorable="d"
+        Title="ExamShell"
+        WindowStyle="None"
+        WindowState="Maximized"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Background="#0f172a"
+        Focusable="True"
+        KeyDown="OnWindowKeyDown"
+        Loaded="OnWindowLoaded">
+    <Grid>
+        <!-- Environment Violation Overlay -->
+        <Grid x:Name="ViolationOverlay" Background="#090d16" Panel.ZIndex="30" Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="600">
+                <TextBlock Text="⚠️ Security Violation Detected"
+                           Foreground="#ef4444"
+                           FontSize="24"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,16"/>
+                <TextBlock x:Name="ViolationDetailsText"
+                           Text="Your environment does not meet exam security requirements."
+                           Foreground="#cbd5e1"
+                           FontSize="15"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,24"/>
+                <Button x:Name="RetryEnvButton"
+                        Content="Re-evaluate Environment"
+                        Background="#2563eb"
+                        Foreground="White"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Padding="16,8"
+                        HorizontalAlignment="Center"
+                        Click="OnRetryEnvironmentClick"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Exam Submitted Completion Overlay -->
+        <Grid x:Name="SubmissionOverlay" Background="#090d16" Panel.ZIndex="35" Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="500">
+                <TextBlock Text="✅ Exam Submitted Successfully"
+                           Foreground="#22c55e"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,12"/>
+                <TextBlock Text="Your exam response has been safely recorded. You may now conclude your session."
+                           Foreground="#cbd5e1"
+                           FontSize="15"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,24"/>
+                <Button Content="Finish &amp; Close Session"
+                        Background="#16a34a"
+                        Foreground="White"
+                        FontSize="15"
+                        FontWeight="Bold"
+                        Padding="20,10"
+                        HorizontalAlignment="Center"
+                        Click="OnFinishSessionClick"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Loading State Overlay -->
+        <Grid x:Name="LoadingOverlay" Background="#0f172a" Panel.ZIndex="10">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="ExamShell Environment"
+                           Foreground="#f8fafc"
+                           FontSize="28"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,12"/>
+                <TextBlock x:Name="StatusText"
+                           Text="Initializing secure browser environment..."
+                           Foreground="#94a3b8"
+                           FontSize="16"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,24"/>
+                <ProgressBar IsIndeterminate="True"
+                             Width="260"
+                             Height="4"
+                             Foreground="#38bdf8"
+                             Background="#1e293b"
+                             BorderThickness="0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Debug Mode Launcher Toolbar & Watermark Badge (when active) -->
+        <Grid x:Name="DebugBarGrid"
+              Visibility="Collapsed"
+              VerticalAlignment="Top"
+              Panel.ZIndex="25"
+              Margin="16,12,16,0">
+            <!-- Left Side: Auxiliary App Launcher -->
+            <StackPanel x:Name="DebugAppButtonPanel"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Left">
+                <Border Background="#1e293b"
+                        CornerRadius="6"
+                        Padding="8,4"
+                        Margin="0,0,8,0">
+                    <TextBlock Text="🔧 Auxiliary Tools:"
+                               Foreground="#94a3b8"
+                               FontWeight="SemiBold"
+                               FontSize="12"
+                               VerticalAlignment="Center"/>
+                </Border>
+            </StackPanel>
+
+            <!-- Right Side: Persistent Badge -->
+            <Border Background="#dc2626"
+                    HorizontalAlignment="Right"
+                    Padding="12,6"
+                    CornerRadius="4">
+                <TextBlock Text="DEBUG MODE — NOT FOR LIVE EXAMS"
+                           Foreground="White"
+                           FontWeight="Bold"
+                           FontSize="12"/>
+            </Border>
+        </Grid>
+
+        <!-- Embedded WebView2 Browser -->
+        <wv2:WebView2 x:Name="BrowserView" Panel.ZIndex="1"/>
+    </Grid>
+</Window>
