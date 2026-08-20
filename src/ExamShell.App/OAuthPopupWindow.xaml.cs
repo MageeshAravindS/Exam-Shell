@@ -37,6 +37,16 @@ public partial class OAuthPopupWindow : Window
         {
             _primaryHost = "ps.bitsathy.ac.in";
         }
+
+        SourceInitialized += (s, e) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                CaptureProtection.Apply(hwnd);
+                CaptureProtection.AttachDisplayChangeHook(this);
+            }
+        };
     }
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -56,6 +66,7 @@ public partial class OAuthPopupWindow : Window
 
             PopupBrowserView.NavigationStarting += OnPopupNavigationStarting;
             PopupBrowserView.NavigationCompleted += OnPopupNavigationCompleted;
+            PopupBrowserView.CoreWebView2.ContextMenuRequested += (s, args) => args.Handled = true;
             PopupBrowserView.CoreWebView2.WindowCloseRequested += (s, args) => Close();
 
             if (_args != null && _deferral != null)

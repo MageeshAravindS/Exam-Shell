@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 using ExamShell.Core.Logging;
+using VMDetector.Core;
+using VMDetector.Core.Models;
 
 namespace ExamShell.Core.Security;
 
@@ -40,13 +42,21 @@ public static class EnvironmentGuard
         bool IsMultiMonitor,
         int MonitorCount,
         bool IsRemoteSession,
-        List<string> DetectedRemoteTools
+        List<string> DetectedRemoteTools,
+        bool IsVirtualMachine,
+        double VmConfidencePercentage,
+        string? VmDetails,
+        List<string> DetectedBlockedCaptureTools
     );
 
     /// <summary>
-    /// Evaluates multi-monitor setup and remote desktop / screen sharing processes.
+    /// Evaluates multi-monitor setup, remote desktop / screen sharing processes, hypervisor/VM execution,
+    /// and running screen-capture tools.
     /// </summary>
-    public static EnvironmentStatus CheckEnvironment()
+    public static async Task<EnvironmentStatus> CheckEnvironmentAsync(
+        bool checkVm = true,
+        IEnumerable<string>? blockedCaptureTools = null,
+        CancellationToken token = default)
     {
         var monitorCount = GetSystemMetrics(SM_CMONITORS);
         if (monitorCount <= 0)
@@ -58,6 +68,21 @@ public static class EnvironmentGuard
         var isRemote = GetSystemMetrics(SM_REMOTESESSION) != 0 || GetSystemMetrics(SM_REMOTECONTROL) != 0;
 
         var detectedTools = new List<string>();
+        var detectedCaptureTools = new List<string>();
+
+        var blockedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (blockedCaptureTools != null)
+        {
+            foreach (var item in blockedCaptureTools)
+            {
+                var clean = Path.GetFileNameWithoutExtension(item.Trim());
+                if (!string.IsNullOrWhiteSpace(clean))
+                {
+                    blockedSet.Add(clean);
+                }
+            }
+        }
+
         try
         {
             var running = Process.GetProcesses();
@@ -72,19 +97,82 @@ public static class EnvironmentGuard
                         break;
                     }
                 }
+
+                bool isBlocked = blockedSet.Contains(proc.ProcessName) || blockedSet.Contains(name);
+                if (!isBlocked)
+                {
+                    foreach (var b in blockedSet)
+                    {
+                        if (name.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            isBlocked = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (isBlocked)
+                {
+                    detectedCaptureTools.Add(proc.ProcessName);
+                    ShellLogger.Log(LogCategory.TamperDetected, $"Blocked screen recording / capture tool actively running: {proc.ProcessName} (PID: {proc.Id})", "ALERT", new Dictionary<string, object>
+                    {
+                        ["ProcessName"] = proc.ProcessName,
+                        ["PID"] = proc.Id
+                    });
+                }
             }
         }
         catch (Exception ex)
         {
-            ShellLogger.Warn(LogCategory.Lifecycle, $"Error scanning running processes for remote tools: {ex.Message}");
+            ShellLogger.Warn(LogCategory.Lifecycle, $"Error scanning running processes for remote/capture tools: {ex.Message}");
+        }
+
+        bool isVm = false;
+        double vmConfidence = 0.0;
+        string? vmDetails = null;
+
+        if (checkVm)
+        {
+            try
+            {
+                var (isAllowed, errorMsg, result) = await VmPreflightGuard.CheckAsync(token);
+                if (!isAllowed)
+                {
+                    isVm = true;
+                    vmConfidence = result.ConfidencePercentage;
+                    vmDetails = errorMsg;
+                    ShellLogger.Security($"VM Environment detected! Confidence: {vmConfidence:F1}%, Hypervisor: {result.DominantVendor}", new Dictionary<string, object>
+                    {
+                        ["Confidence"] = vmConfidence,
+                        ["Vendor"] = result.DominantVendor.ToString(),
+                        ["TriggeredIndicators"] = result.TriggeredEvidence.Count()
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                ShellLogger.Warn(LogCategory.Lifecycle, $"Error executing VM detection check: {ex.Message}");
+            }
         }
 
         return new EnvironmentStatus(
             isMultiMonitor,
             monitorCount,
             isRemote,
-            detectedTools
+            detectedTools,
+            isVm,
+            vmConfidence,
+            vmDetails,
+            detectedCaptureTools
         );
+    }
+
+    /// <summary>
+    /// Synchronous convenience check for basic environment metrics.
+    /// </summary>
+    public static EnvironmentStatus CheckEnvironment(bool checkVm = false, IEnumerable<string>? blockedCaptureTools = null)
+    {
+        return CheckEnvironmentAsync(checkVm, blockedCaptureTools).GetAwaiter().GetResult();
     }
 
     /// <summary>

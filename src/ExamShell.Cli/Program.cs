@@ -123,6 +123,8 @@ public class Program
         {
             var allowedUrl = GetArgValue(args, "--allowed-url");
             var debugModeStr = GetArgValue(args, "--debug-mode");
+            var blockedProcess = GetArgValue(args, "--blocked-process");
+            var captureMode = GetArgValue(args, "--capture-mode");
 
             var config = File.Exists(inPath)
                 ? ConfigService.Deserialize(File.ReadAllText(inPath)) ?? ExamShellConfig.CreateDefault()
@@ -138,6 +140,21 @@ public class Program
             {
                 config.DebugMode = dm;
                 Console.WriteLine($"Updated DebugMode to: {dm}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(captureMode))
+            {
+                config.CaptureProtection.Mode = captureMode;
+                Console.WriteLine($"Updated CaptureProtection Mode to: {captureMode}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(blockedProcess))
+            {
+                if (!config.CaptureProtection.BlockedProcessNames.Contains(blockedProcess, StringComparer.OrdinalIgnoreCase))
+                {
+                    config.CaptureProtection.BlockedProcessNames.Add(blockedProcess);
+                }
+                Console.WriteLine($"Added '{blockedProcess}' to BlockedProcessNames list.");
             }
 
             var outPath = GetArgValue(args, "--out") ?? inPath;

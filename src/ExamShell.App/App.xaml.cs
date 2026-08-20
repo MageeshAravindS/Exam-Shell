@@ -29,6 +29,7 @@ public partial class App : Application
 
         // 2. Parse arguments
         bool isDevMode = false;
+        bool allowVm = false;
         string? configPath = null;
 
         for (int i = 0; i < e.Args.Length; i++)
@@ -36,6 +37,11 @@ public partial class App : Application
             if (e.Args[i].Equals("--dev", StringComparison.OrdinalIgnoreCase))
             {
                 isDevMode = true;
+            }
+            else if (e.Args[i].Equals("--allow-vm", StringComparison.OrdinalIgnoreCase) ||
+                     e.Args[i].Equals("--skip-vm-check", StringComparison.OrdinalIgnoreCase))
+            {
+                allowVm = true;
             }
             else if (e.Args[i].Equals("--config", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
             {
@@ -90,7 +96,7 @@ public partial class App : Application
         }
 
         // 4. Launch main window
-        var mainWindow = new MainWindow(config, isDevMode);
+        var mainWindow = new MainWindow(config, isDevMode, allowVm);
         mainWindow.Show();
     }
 

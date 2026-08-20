@@ -36,6 +36,26 @@
     "Ctrl\u002BShift\u002BEsc",
     "Ctrl\u002BP"
   ],
+  "captureProtection": {
+    "mode": "block",
+    "blockedProcessNames": [
+      "obs64.exe",
+      "obs32.exe",
+      "camtasia.exe",
+      "bandicam.exe",
+      "fraps.exe",
+      "screenrec.exe",
+      "teamviewer.exe",
+      "anydesk.exe",
+      "chromeremotedesktophost.exe",
+      "zoom.exe",
+      "msteams.exe",
+      "discord.exe",
+      "xsplit.core.exe",
+      "custom_recorder.exe",
+      "obs.exe"
+    ]
+  },
   "singleMonitorOnly": true,
   "blockUsbStorage": false,
   "wipeProfileOnExit": true,

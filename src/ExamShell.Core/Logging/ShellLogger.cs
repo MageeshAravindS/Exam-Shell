@@ -12,7 +12,9 @@ public enum LogCategory
     ConfigLoad,
     DebugMode,
     Watchdog,
-    SecurityAlert
+    SecurityAlert,
+    CaptureProtection,
+    TamperDetected
 }
 
 public class LogEntry

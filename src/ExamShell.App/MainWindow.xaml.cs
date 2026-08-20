@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly string _sessionId;
     private readonly string _sessionDataPath;
     private readonly bool _isDevModeAllowed;
+    private readonly bool _allowVm;
     private CoreWebView2Environment? _webViewEnvironment;
 
     // Security Monitors (M4 & M6)
@@ -28,16 +29,19 @@ public partial class MainWindow : Window
     private JobObjectManager? _jobObjectManager;
     private DebugAppLauncher? _debugAppLauncher;
 
-    public MainWindow(ExamShellConfig config, bool isDevMode = false)
+    public MainWindow(ExamShellConfig config, bool isDevMode = false, bool allowVm = false)
     {
         InitializeComponent();
         _config = config;
         _isDevModeAllowed = isDevMode || config.DebugMode;
+        _allowVm = allowVm;
         _sessionId = Guid.NewGuid().ToString("N");
         _domainMatcher = new DomainMatcher(_config.PrimaryUrl, _config.AllowedAuthDomains);
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         _sessionDataPath = Path.Combine(localAppData, "ExamShell", "Sessions", _sessionId);
+
+        SourceInitialized += OnWindowSourceInitialized;
 
         if (_config.DebugMode)
         {
@@ -46,12 +50,38 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _isCaptureProtectionFailed = false;
+
+    private void OnWindowSourceInitialized(object? sender, EventArgs e)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            CaptureProtection.ApplyToWindowAndChildren(hwnd);
+            CaptureProtection.AttachDisplayChangeHook(this);
+
+            var verified = CaptureProtection.Verify(hwnd, out var affinity);
+            if (!verified)
+            {
+                ShellLogger.Warn(LogCategory.CaptureProtection, $"Capture protection verification returned unverified (Affinity=0x{affinity:X}). Mode={_config.CaptureProtection.Mode}");
+                if (_config.CaptureProtection.Mode.Equals("block", StringComparison.OrdinalIgnoreCase) && !_isDevModeAllowed)
+                {
+                    _isCaptureProtectionFailed = true;
+                }
+            }
+        }
+    }
+
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         ShellLogger.Info(LogCategory.Lifecycle, $"Window loaded. Initializing session {_sessionId}...");
 
+        // Ensure display affinity applied across hierarchy
+        var hwnd = new WindowInteropHelper(this).Handle;
+        CaptureProtection.ApplyToWindowAndChildren(hwnd);
+
         // 1. Check environment security requirements
-        if (!ValidateEnvironment())
+        if (!await ValidateEnvironmentAsync())
         {
             return;
         }
@@ -69,9 +99,26 @@ public partial class MainWindow : Window
         await InitializeBrowserAsync();
     }
 
-    private bool ValidateEnvironment()
+    private async Task<bool> ValidateEnvironmentAsync()
     {
-        var status = EnvironmentGuard.CheckEnvironment();
+        StatusText.Text = "Verifying physical hardware security environment...";
+
+        if (_isCaptureProtectionFailed && !_isDevModeAllowed)
+        {
+            ShowViolation("Hardware display-affinity capture protection failed to initialize. Screen recording prevention could not be verified on this graphics driver or OS version.");
+            return false;
+        }
+
+        var status = await EnvironmentGuard.CheckEnvironmentAsync(
+            checkVm: !_allowVm && !_isDevModeAllowed,
+            blockedCaptureTools: _config.CaptureProtection.BlockedProcessNames
+        );
+
+        if (status.IsVirtualMachine && !_allowVm && !_isDevModeAllowed)
+        {
+            ShowViolation(status.VmDetails ?? "Virtual Machine Environment detected. Exams must be taken on physical bare-metal hardware.");
+            return false;
+        }
 
         if (_config.SingleMonitorOnly && status.IsMultiMonitor && !_isDevModeAllowed)
         {
@@ -92,6 +139,13 @@ public partial class MainWindow : Window
             return false;
         }
 
+        if (status.DetectedBlockedCaptureTools.Count > 0)
+        {
+            var tools = string.Join(", ", status.DetectedBlockedCaptureTools);
+            ShowViolation($"Prohibited screen recording / capture software detected: {tools}. Please close OBS / recording tools to continue.");
+            return false;
+        }
+
         ViolationOverlay.Visibility = Visibility.Collapsed;
         return true;
     }
@@ -103,9 +157,9 @@ public partial class MainWindow : Window
         ViolationOverlay.Visibility = Visibility.Visible;
     }
 
-    private void OnRetryEnvironmentClick(object sender, RoutedEventArgs e)
+    private async void OnRetryEnvironmentClick(object sender, RoutedEventArgs e)
     {
-        if (ValidateEnvironment())
+        if (await ValidateEnvironmentAsync())
         {
             InitializeSecurityMonitors();
             _ = InitializeBrowserAsync();
@@ -129,9 +183,14 @@ public partial class MainWindow : Window
             _foregroundLock = new ForegroundWindowLock(hwnd, isActive: !_isDevModeAllowed);
             _foregroundLock.Start();
 
-            // Process supervisor
+            // Process supervisor (actively terminates capture tools)
             var allowedAppNames = _config.DebugAllowedApps.Select(a => a.Name).ToList();
-            _processWatcher = new ProcessWatcher(allowedAppNames, enabled: true, dryRun: _isDevModeAllowed);
+            _processWatcher = new ProcessWatcher(
+                additionalWhitelist: allowedAppNames,
+                blockedProcesses: _config.CaptureProtection.BlockedProcessNames,
+                enabled: true,
+                dryRun: false
+            );
             _processWatcher.Start();
 
             // Optional USB storage block
@@ -185,6 +244,17 @@ public partial class MainWindow : Window
         StatusText.Text = "Initializing secure browser environment...";
         try
         {
+            if (!WebView2Bootstrapper.IsWebView2Available())
+            {
+                StatusText.Text = "Installing Microsoft Edge WebView2 runtime...";
+                var installed = await WebView2Bootstrapper.EnsureWebView2InstalledAsync(msg => StatusText.Text = msg);
+                if (!installed)
+                {
+                    StatusText.Text = "Failed to install Microsoft Edge WebView2 runtime. Please contact proctor.";
+                    return;
+                }
+            }
+
             Directory.CreateDirectory(_sessionDataPath);
 
             _webViewEnvironment = await CoreWebView2Environment.CreateAsync(
@@ -215,20 +285,10 @@ public partial class MainWindow : Window
         settings.IsPinchZoomEnabled = false;
         settings.IsPasswordAutosaveEnabled = false;
         settings.IsGeneralAutofillEnabled = false;
+        settings.AreDefaultContextMenusEnabled = false;
+        settings.AreBrowserAcceleratorKeysEnabled = false;
+        settings.AreDevToolsEnabled = false;
         settings.HiddenPdfToolbarItems = CoreWebView2PdfToolbarItems.Print | CoreWebView2PdfToolbarItems.Save | CoreWebView2PdfToolbarItems.SaveAs;
-
-        if (!_isDevModeAllowed)
-        {
-            settings.AreDevToolsEnabled = false;
-            settings.AreDefaultContextMenusEnabled = false;
-            settings.AreBrowserAcceleratorKeysEnabled = false;
-        }
-        else
-        {
-            settings.AreDevToolsEnabled = true;
-            settings.AreDefaultContextMenusEnabled = true;
-            settings.AreBrowserAcceleratorKeysEnabled = true;
-        }
     }
 
     private void ConfigureSecurityHandlers()
@@ -238,6 +298,13 @@ public partial class MainWindow : Window
         BrowserView.NavigationStarting += OnNavigationStarting;
         BrowserView.NavigationCompleted += OnNavigationCompleted;
         BrowserView.PreviewKeyDown += OnBrowserPreviewKeyDown;
+        PreviewKeyDown += OnBrowserPreviewKeyDown;
+
+        // Completely disallow right-click context menus
+        core.ContextMenuRequested += (s, e) =>
+        {
+            e.Handled = true;
+        };
 
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += OnWebResourceRequested;
@@ -354,24 +421,39 @@ public partial class MainWindow : Window
 
     private void OnBrowserPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_isDevModeAllowed)
+        var hasCtrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var hasAlt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        var hasWin = (Keyboard.Modifiers & ModifierKeys.Windows) != 0;
+        var hasShift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+        // 1. Allow Ctrl + R for page refresh
+        if (hasCtrl && !hasAlt && !hasWin && !hasShift && e.Key == Key.R)
+        {
+            ShellLogger.Info(LogCategory.Navigation, "User triggered manual refresh via Ctrl+R.");
+            BrowserView.CoreWebView2?.Reload();
+            e.Handled = true;
+            return;
+        }
+
+        // 2. Developer exit hotkey (Ctrl + Shift + F12) allowed only in dev mode
+        if (_isDevModeAllowed && hasCtrl && hasShift && !hasAlt && !hasWin && e.Key == Key.F12)
         {
             return;
         }
 
-        var ctrlPressed = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-
-        // Block Ctrl+P (Print), Ctrl+N (New Window), Ctrl+O (Open), Ctrl+S (Save), F5 (Refresh), F12 (DevTools)
-        if ((ctrlPressed && (e.Key == Key.P || e.Key == Key.N || e.Key == Key.O || e.Key == Key.S)) ||
-            e.Key == Key.F5 || e.Key == Key.F12)
+        // 3. Block all other Ctrl / Alt / Windows shortcuts and function keys
+        if (hasCtrl || hasAlt || hasWin || (e.Key >= Key.F1 && e.Key <= Key.F12))
         {
             e.Handled = true;
-            ShellLogger.Info(LogCategory.HookBlock, $"Blocked browser shortcut: {e.Key}");
+            ShellLogger.Info(LogCategory.HookBlock, $"Blocked browser shortcut: {e.Key} (Modifiers: {Keyboard.Modifiers})");
         }
     }
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        CaptureProtection.ApplyToWindowAndChildren(hwnd);
+
         if (e.IsSuccess)
         {
             ShellLogger.Info(LogCategory.Navigation, "Portal navigation loaded successfully.");

@@ -14,6 +14,30 @@ public class DebugAppEntry
     public string Sha256 { get; set; } = string.Empty;
 }
 
+public class CaptureProtectionConfig
+{
+    [JsonPropertyName("mode")]
+    public string Mode { get; set; } = "block"; // "block" or "warnAndContinue"
+
+    [JsonPropertyName("blockedProcessNames")]
+    public List<string> BlockedProcessNames { get; set; } = new()
+    {
+        "obs64.exe",
+        "obs32.exe",
+        "camtasia.exe",
+        "bandicam.exe",
+        "fraps.exe",
+        "screenrec.exe",
+        "teamviewer.exe",
+        "anydesk.exe",
+        "chromeremotedesktophost.exe",
+        "zoom.exe",
+        "msteams.exe",
+        "discord.exe",
+        "xsplit.core.exe"
+    };
+}
+
 public class ExamShellConfig
 {
     [JsonPropertyName("schemaVersion")]
@@ -55,6 +79,9 @@ public class ExamShellConfig
         "Ctrl+Shift+Esc",
         "Ctrl+P"
     };
+
+    [JsonPropertyName("captureProtection")]
+    public CaptureProtectionConfig CaptureProtection { get; set; } = new();
 
     [JsonPropertyName("singleMonitorOnly")]
     public bool SingleMonitorOnly { get; set; } = true;
@@ -114,6 +141,7 @@ public class ExamShellConfig
                 "Ctrl+Shift+Esc",
                 "Ctrl+P"
             },
+            CaptureProtection = new CaptureProtectionConfig(),
             SingleMonitorOnly = true,
             BlockUsbStorage = false,
             WipeProfileOnExit = true,
