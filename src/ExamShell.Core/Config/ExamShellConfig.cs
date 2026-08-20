@@ -92,6 +92,9 @@ public class ExamShellConfig
     [JsonPropertyName("wipeProfileOnExit")]
     public bool WipeProfileOnExit { get; set; } = true;
 
+    [JsonPropertyName("adminTotpSecret")]
+    public string AdminTotpSecret { get; set; } = "JBSWY3DPEHPK3PXP";
+
     [JsonPropertyName("signature")]
     public string Signature { get; set; } = string.Empty;
 

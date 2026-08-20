@@ -426,7 +426,15 @@ public partial class MainWindow : Window
         var hasWin = (Keyboard.Modifiers & ModifierKeys.Windows) != 0;
         var hasShift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
 
-        // 1. Allow Ctrl + R for page refresh
+        // 1. Intercept Escape key to prompt for Invigilator TOTP termination
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            PromptExamTermination();
+            return;
+        }
+
+        // 2. Allow Ctrl + R for page refresh
         if (hasCtrl && !hasAlt && !hasWin && !hasShift && e.Key == Key.R)
         {
             ShellLogger.Info(LogCategory.Navigation, "User triggered manual refresh via Ctrl+R.");
@@ -435,13 +443,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 2. Developer exit hotkey (Ctrl + Shift + F12) allowed only in dev mode
+        // 3. Developer exit hotkey (Ctrl + Shift + F12) allowed only in dev mode
         if (_isDevModeAllowed && hasCtrl && hasShift && !hasAlt && !hasWin && e.Key == Key.F12)
         {
             return;
         }
 
-        // 3. Block all other Ctrl / Alt / Windows shortcuts and function keys
+        // 4. Block all other Ctrl / Alt / Windows shortcuts and function keys
         if (hasCtrl || hasAlt || hasWin || (e.Key >= Key.F1 && e.Key <= Key.F12))
         {
             e.Handled = true;
@@ -478,6 +486,13 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            PromptExamTermination();
+            return;
+        }
+
         // Dev escape hatch: Ctrl+Shift+F12
         if (_isDevModeAllowed && e.Key == Key.F12 &&
             (Keyboard.Modifiers & ModifierKeys.Control) != 0 &&
@@ -493,6 +508,22 @@ public partial class MainWindow : Window
             {
                 CleanUpAndExit();
             }
+        }
+    }
+
+    private void PromptExamTermination()
+    {
+        ShellLogger.Info(LogCategory.Lifecycle, "User pressed Escape. Presenting Invigilator Termination Dialog.");
+        var dialog = new ExamTerminationDialog(_config.AdminTotpSecret, _isDevModeAllowed)
+        {
+            Owner = this
+        };
+
+        var result = dialog.ShowDialog();
+        if (result == true)
+        {
+            ShellLogger.Info(LogCategory.Lifecycle, "Invigilator authorized exam termination via TOTP.");
+            CleanUpAndExit();
         }
     }
 
