@@ -457,38 +457,43 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
-            var (icon, text, color) = state switch
+            var (icon, text, textColor, badgeBgColor) = state switch
             {
-                StepState.Pending => ("⚪", statusText, "#94A3B8"),
-                StepState.InProgress => ("⏳", statusText, "#38BDF8"),
-                StepState.Completed => ("✔", statusText, "#22C55E"),
-                StepState.Failed => ("❌", statusText, "#EF4444"),
-                _ => ("⚪", statusText, "#94A3B8")
+                StepState.Pending => ("⚪", statusText, "#64748B", "#F1F5F9"),
+                StepState.InProgress => ("⏳", statusText, "#7C3AED", "#EDE9FE"),
+                StepState.Completed => ("✔", statusText, "#059669", "#D1FAE5"),
+                StepState.Failed => ("❌", statusText, "#DC2626", "#FEE2E2"),
+                _ => ("⚪", statusText, "#64748B", "#F1F5F9")
             };
 
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+            var textBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(textColor));
+            var badgeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(badgeBgColor));
 
             switch (stepNumber)
             {
                 case 1:
                     Step1Icon.Text = icon;
                     Step1Status.Text = text;
-                    Step1Status.Foreground = brush;
+                    Step1Status.Foreground = textBrush;
+                    Step1Badge.Background = badgeBrush;
                     break;
                 case 2:
                     Step2Icon.Text = icon;
                     Step2Status.Text = text;
-                    Step2Status.Foreground = brush;
+                    Step2Status.Foreground = textBrush;
+                    Step2Badge.Background = badgeBrush;
                     break;
                 case 3:
                     Step3Icon.Text = icon;
                     Step3Status.Text = text;
-                    Step3Status.Foreground = brush;
+                    Step3Status.Foreground = textBrush;
+                    Step3Badge.Background = badgeBrush;
                     break;
                 case 4:
                     Step4Icon.Text = icon;
                     Step4Status.Text = text;
-                    Step4Status.Foreground = brush;
+                    Step4Status.Foreground = textBrush;
+                    Step4Badge.Background = badgeBrush;
                     break;
             }
         });

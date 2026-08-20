@@ -11,85 +11,120 @@
         ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="False"
-        Background="#0f172a"
+        Background="#FFFFFF"
         Focusable="True"
         KeyDown="OnWindowKeyDown"
         Loaded="OnWindowLoaded">
     <Grid>
         <!-- Environment Violation Overlay -->
-        <Grid x:Name="ViolationOverlay" Background="#090d16" Panel.ZIndex="30" Visibility="Collapsed">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="600">
-                <TextBlock Text="⚠️ Security Violation Detected"
-                           Foreground="#ef4444"
-                           FontSize="24"
-                           FontWeight="Bold"
-                           HorizontalAlignment="Center"
-                           Margin="0,0,0,16"/>
-                <TextBlock x:Name="ViolationDetailsText"
-                           Text="Your environment does not meet exam security requirements."
-                           Foreground="#cbd5e1"
-                           FontSize="15"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Margin="0,0,0,24"/>
-                <Button x:Name="RetryEnvButton"
-                        Content="Re-evaluate Environment"
-                        Background="#2563eb"
-                        Foreground="White"
-                        FontSize="14"
-                        FontWeight="SemiBold"
-                        Padding="16,8"
-                        HorizontalAlignment="Center"
-                        Click="OnRetryEnvironmentClick"/>
-            </StackPanel>
+        <Grid x:Name="ViolationOverlay" Background="#F8FAFC" Panel.ZIndex="30" Visibility="Collapsed">
+            <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1.5" CornerRadius="16" Padding="36" MaxWidth="580" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="30" Color="#0F172A" Opacity="0.12" ShadowDepth="8"/>
+                </Border.Effect>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="56" Height="56" CornerRadius="14" Background="#FEE2E2" HorizontalAlignment="Center" Margin="0,0,0,16">
+                        <TextBlock Text="⚠️" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Security Violation Detected"
+                               Foreground="#DC2626"
+                               FontSize="22"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12"/>
+                    <TextBlock x:Name="ViolationDetailsText"
+                               Text="Your environment does not meet exam security requirements."
+                               Foreground="#475569"
+                               FontSize="14"
+                               LineHeight="20"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,0,0,24"/>
+                    <Button x:Name="RetryEnvButton"
+                            Content="Re-evaluate Environment"
+                            Background="#7C3AED"
+                            Foreground="White"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Height="42"
+                            Padding="24,0"
+                            HorizontalAlignment="Center"
+                            Click="OnRetryEnvironmentClick">
+                        <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="10"/>
+                            </Style>
+                        </Button.Resources>
+                    </Button>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- Exam Submitted Completion Overlay -->
-        <Grid x:Name="SubmissionOverlay" Background="#090d16" Panel.ZIndex="35" Visibility="Collapsed">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="500">
-                <TextBlock Text="✅ Exam Submitted Successfully"
-                           Foreground="#22c55e"
-                           FontSize="26"
-                           FontWeight="Bold"
-                           HorizontalAlignment="Center"
-                           Margin="0,0,0,12"/>
-                <TextBlock Text="Your exam response has been safely recorded. You may now conclude your session."
-                           Foreground="#cbd5e1"
-                           FontSize="15"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Margin="0,0,0,24"/>
-                <Button Content="Finish &amp; Close Session"
-                        Background="#16a34a"
-                        Foreground="White"
-                        FontSize="15"
-                        FontWeight="Bold"
-                        Padding="20,10"
-                        HorizontalAlignment="Center"
-                        Click="OnFinishSessionClick"/>
-            </StackPanel>
+        <Grid x:Name="SubmissionOverlay" Background="#F8FAFC" Panel.ZIndex="35" Visibility="Collapsed">
+            <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1.5" CornerRadius="16" Padding="36" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="30" Color="#0F172A" Opacity="0.12" ShadowDepth="8"/>
+                </Border.Effect>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="56" Height="56" CornerRadius="14" Background="#D1FAE5" HorizontalAlignment="Center" Margin="0,0,0,16">
+                        <TextBlock Text="✅" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Exam Submitted Successfully"
+                               Foreground="#059669"
+                               FontSize="22"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12"/>
+                    <TextBlock Text="Your exam response has been safely recorded. You may now conclude your session."
+                               Foreground="#475569"
+                               FontSize="14"
+                               LineHeight="20"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Margin="0,0,0,24"/>
+                    <Button Content="Finish &amp; Close Session"
+                            Background="#7C3AED"
+                            Foreground="White"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Height="42"
+                            Padding="24,0"
+                            HorizontalAlignment="Center"
+                            Click="OnFinishSessionClick">
+                        <Button.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="CornerRadius" Value="10"/>
+                            </Style>
+                        </Button.Resources>
+                    </Button>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- Loading State Overlay -->
-        <Grid x:Name="LoadingOverlay" Background="#0f172a" Panel.ZIndex="10">
+        <Grid x:Name="LoadingOverlay" Background="#F8FAFC" Panel.ZIndex="10">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="ExamShell Environment"
-                           Foreground="#f8fafc"
-                           FontSize="28"
+                <Border Width="60" Height="60" CornerRadius="16" Background="#7C3AED" HorizontalAlignment="Center" Margin="0,0,0,18">
+                    <TextBlock Text="🛡️" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="ExamShell Secure Environment"
+                           Foreground="#0F172A"
+                           FontSize="24"
                            FontWeight="Bold"
                            HorizontalAlignment="Center"
-                           Margin="0,0,0,12"/>
+                           Margin="0,0,0,8"/>
                 <TextBlock x:Name="StatusText"
                            Text="Initializing secure browser environment..."
-                           Foreground="#94a3b8"
-                           FontSize="16"
+                           Foreground="#64748B"
+                           FontSize="14"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,24"/>
                 <ProgressBar IsIndeterminate="True"
                              Width="260"
-                             Height="4"
-                             Foreground="#38bdf8"
-                             Background="#1e293b"
+                             Height="6"
+                             Foreground="#7C3AED"
+                             Background="#EDE9FE"
                              BorderThickness="0"/>
             </StackPanel>
         </Grid>
@@ -99,36 +134,41 @@
               Visibility="Collapsed"
               VerticalAlignment="Top"
               Panel.ZIndex="25"
-              Margin="16,12,16,0">
+              Margin="20,16,20,0">
             <!-- Left Side: Auxiliary App Launcher -->
             <StackPanel x:Name="DebugAppButtonPanel"
                         Orientation="Horizontal"
                         HorizontalAlignment="Left">
-                <Border Background="#1e293b"
-                        CornerRadius="6"
-                        Padding="8,4"
+                <Border Background="#EDE9FE"
+                        CornerRadius="8"
+                        Padding="10,6"
                         Margin="0,0,8,0">
                     <TextBlock Text="🔧 Auxiliary Tools:"
-                               Foreground="#94a3b8"
-                               FontWeight="SemiBold"
+                               Foreground="#7C3AED"
+                               FontWeight="Bold"
                                FontSize="12"
                                VerticalAlignment="Center"/>
                 </Border>
             </StackPanel>
 
             <!-- Right Side: Persistent Badge -->
-            <Border Background="#dc2626"
+            <Border Background="#FEE2E2"
+                    BorderBrush="#FCA5A5"
+                    BorderThickness="1"
                     HorizontalAlignment="Right"
                     Padding="12,6"
-                    CornerRadius="4">
+                    CornerRadius="8">
                 <TextBlock Text="DEBUG MODE — NOT FOR LIVE EXAMS"
-                           Foreground="White"
+                           Foreground="#DC2626"
                            FontWeight="Bold"
                            FontSize="12"/>
             </Border>
         </Grid>
 
-        <!-- Embedded WebView2 Browser -->
-        <wv2:WebView2 x:Name="BrowserView" Panel.ZIndex="1"/>
+        <!-- Main WebView2 Chromium Host (M2/M3/M7) -->
+        <wv2:WebView2 x:Name="BrowserView"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      PreviewKeyDown="OnBrowserPreviewKeyDown"/>
     </Grid>
 </Window>

@@ -6,28 +6,31 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         Title="Authentication"
-        Height="650"
-        Width="520"
+        Height="660"
+        Width="540"
         WindowStartupLocation="CenterScreen"
         WindowStyle="SingleBorderWindow"
         ResizeMode="NoResize"
         Topmost="True"
-        Background="#0f172a"
+        Background="#FFFFFF"
         Loaded="OnWindowLoaded">
     <Grid>
-        <Grid x:Name="PopupLoadingOverlay" Background="#0f172a" Panel.ZIndex="10">
+        <Grid x:Name="PopupLoadingOverlay" Background="#F8FAFC" Panel.ZIndex="10">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="Google Authentication"
-                           Foreground="#f8fafc"
+                <Border Width="48" Height="48" CornerRadius="12" Background="#7C3AED" HorizontalAlignment="Center" Margin="0,0,0,12">
+                    <TextBlock Text="🔒" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="Identity Authentication"
+                           Foreground="#0F172A"
                            FontSize="18"
-                           FontWeight="SemiBold"
+                           FontWeight="Bold"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,12"/>
                 <ProgressBar IsIndeterminate="True"
                              Width="200"
                              Height="4"
-                             Foreground="#38bdf8"
-                             Background="#1e293b"
+                             Foreground="#7C3AED"
+                             Background="#EDE9FE"
                              BorderThickness="0"/>
             </StackPanel>
         </Grid>
