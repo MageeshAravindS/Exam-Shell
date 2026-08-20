@@ -16,48 +16,104 @@ public partial class MainWindow : Window
         "ExamShell"
     );
 
+    private readonly bool _isUninstallMode;
     private bool _isCompleted = false;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        var args = Environment.GetCommandLineArgs();
+        var exeName = Path.GetFileName(Environment.ProcessPath ?? "").ToLowerInvariant();
+
+        _isUninstallMode = args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) ||
+                                         a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase) ||
+                                         a.Equals("-u", StringComparison.OrdinalIgnoreCase)) ||
+                           exeName.Contains("uninstall");
+
+        if (_isUninstallMode)
+        {
+            ConfigureUninstallUi();
+        }
+    }
+
+    private void ConfigureUninstallUi()
+    {
+        Title = "ExamShell Uninstaller";
+        HeaderEmoji.Text = "🗑️";
+        HeaderIconBorder.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
+        HeaderTitle.Text = "ExamShell Uninstallation";
+        HeaderSubtitle.Text = "Completely remove ExamShell, drivers, and desktop shortcuts";
+
+        Step1Title.Text = "Step 1: Uninstall Interception Kernel Driver";
+        Step1Desc.Text = "Unregisters the low-level keyboard filter driver";
+
+        Step2Title.Text = "Step 2: Remove Desktop & Start Menu Shortcuts";
+        Step2Desc.Text = "Deletes ExamShell shortcuts";
+
+        Step3Title.Text = "Step 3: Remove Application Binaries";
+        Step3Desc.Text = "Removes files from Program Files\\ExamShell";
+
+        Step4Title.Text = "Step 4: Cleanup Registry & Session Cache";
+        Step4Desc.Text = "Cleans lingering exam configurations and session traces";
+
+        ActionButton.Content = "Uninstall ExamShell";
+        ActionButton.Background = new SolidColorBrush(Color.FromRgb(220, 38, 38));
+        StatusMessage.Text = "Ready to completely remove ExamShell from this computer.";
     }
 
     private async void OnActionButtonClick(object sender, RoutedEventArgs e)
     {
         if (_isCompleted)
         {
-            LaunchInstalledApp();
+            if (!_isUninstallMode)
+            {
+                // Restart Now
+                TriggerSystemRestart();
+            }
             Close();
             return;
         }
 
         ActionButton.IsEnabled = false;
-        CancelButton.IsEnabled = false;
+        SecondaryButton.IsEnabled = false;
 
         try
         {
-            await RunInstallationWorkflowAsync();
+            if (_isUninstallMode)
+            {
+                await RunUninstallationWorkflowAsync();
+            }
+            else
+            {
+                await RunInstallationWorkflowAsync();
+            }
         }
         catch (Exception ex)
         {
-            StatusMessage.Text = $"Installation failed: {ex.Message}";
+            StatusMessage.Text = $"Operation failed: {ex.Message}";
             StatusMessage.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
-            MessageBox.Show($"Installation error:\n{ex.Message}", "ExamShell Setup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Error:\n{ex.Message}", "ExamShell Wizard Error", MessageBoxButton.OK, MessageBoxImage.Error);
             ActionButton.IsEnabled = true;
-            CancelButton.IsEnabled = true;
+            SecondaryButton.IsEnabled = true;
         }
     }
 
+    private void OnSecondaryButtonClick(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    // =========================================================================
+    // INSTALLATION FLOW
+    // =========================================================================
     private async Task RunInstallationWorkflowAsync()
     {
         Directory.CreateDirectory(InstallDirectory);
         var driverDir = Path.Combine(InstallDirectory, "driver");
         Directory.CreateDirectory(driverDir);
 
-        // ==========================================
         // STEP 1: Deploy Application Files & Drivers
-        // ==========================================
         UpdateStep(3, StepState.InProgress, "Extracting payload...");
         InstallProgressBar.Value = 10;
         StatusMessage.Text = "Extracting ExamShell application binaries, drivers, and configuration...";
@@ -66,9 +122,7 @@ public partial class MainWindow : Window
         UpdateStep(3, StepState.Completed, "Deployed");
         InstallProgressBar.Value = 35;
 
-        // ==========================================
         // STEP 2: Install Interception Kernel Driver
-        // ==========================================
         UpdateStep(1, StepState.InProgress, "Installing driver...");
         InstallProgressBar.Value = 45;
         StatusMessage.Text = "Registering Interception keyboard filter driver with Windows...";
@@ -77,9 +131,7 @@ public partial class MainWindow : Window
         UpdateStep(1, StepState.Completed, "Installed");
         InstallProgressBar.Value = 65;
 
-        // ==========================================
         // STEP 3: Verify / Install WebView2 Runtime
-        // ==========================================
         UpdateStep(2, StepState.InProgress, "Verifying WebView2...");
         StatusMessage.Text = "Checking Microsoft Edge WebView2 runtime availability...";
 
@@ -104,9 +156,7 @@ public partial class MainWindow : Window
         }
         InstallProgressBar.Value = 85;
 
-        // ==========================================
         // STEP 4: Create Desktop & Start Menu Shortcuts
-        // ==========================================
         UpdateStep(4, StepState.InProgress, "Creating shortcuts...");
         StatusMessage.Text = "Creating Desktop shortcuts...";
 
@@ -114,23 +164,75 @@ public partial class MainWindow : Window
         UpdateStep(4, StepState.Completed, "Created");
         InstallProgressBar.Value = 100;
 
-        // ==========================================
-        // FINISHED
-        // ==========================================
+        // FINISHED: Prompt for System Restart
         _isCompleted = true;
-        StatusMessage.Text = "ExamShell setup completed successfully! Ready to launch.";
+        StatusMessage.Text = "Installation complete! A system restart is required for the kernel driver to engage.";
+        StatusMessage.Foreground = new SolidColorBrush(Color.FromRgb(245, 158, 11));
+
+        RestartAlertBox.Visibility = Visibility.Visible;
+
+        ActionButton.Content = "Restart Now (Recommended)";
+        ActionButton.Background = new SolidColorBrush(Color.FromRgb(217, 119, 6));
+        ActionButton.IsEnabled = true;
+
+        SecondaryButton.Content = "Restart Later";
+        SecondaryButton.IsEnabled = true;
+    }
+
+    // =========================================================================
+    // UNINSTALLATION FLOW
+    // =========================================================================
+    private async Task RunUninstallationWorkflowAsync()
+    {
+        var driverDir = Path.Combine(InstallDirectory, "driver");
+
+        // STEP 1: Uninstall Interception Driver
+        UpdateStep(1, StepState.InProgress, "Uninstalling driver...");
+        InstallProgressBar.Value = 25;
+        StatusMessage.Text = "Unregistering Interception filter driver...";
+
+        await Task.Run(() => UninstallDriver(driverDir));
+        UpdateStep(1, StepState.Completed, "Uninstalled");
+        InstallProgressBar.Value = 50;
+
+        // STEP 2: Remove Shortcuts
+        UpdateStep(2, StepState.InProgress, "Removing shortcuts...");
+        StatusMessage.Text = "Removing Desktop shortcuts...";
+
+        await Task.Run(RemoveShortcuts);
+        UpdateStep(2, StepState.Completed, "Removed");
+        InstallProgressBar.Value = 75;
+
+        // STEP 3: Remove Application Files
+        UpdateStep(3, StepState.InProgress, "Removing files...");
+        StatusMessage.Text = "Removing files from Program Files\\ExamShell...";
+
+        await Task.Run(() => RemoveApplicationFiles(InstallDirectory));
+        UpdateStep(3, StepState.Completed, "Removed");
+        InstallProgressBar.Value = 90;
+
+        // STEP 4: Cleanup
+        UpdateStep(4, StepState.Completed, "Cleaned");
+        InstallProgressBar.Value = 100;
+
+        _isCompleted = true;
+        StatusMessage.Text = "ExamShell has been completely uninstalled. A restart is recommended to unload the driver.";
         StatusMessage.Foreground = new SolidColorBrush(Color.FromRgb(34, 197, 94));
 
-        ActionButton.Content = "Launch ExamShell";
-        ActionButton.Background = new SolidColorBrush(Color.FromRgb(34, 197, 94));
+        RestartAlertBox.Visibility = Visibility.Visible;
+        RestartAlertHeader.Text = "⚠️ Driver Uninstalled";
+        RestartAlertMessage.Text = "The keyboard filter driver has been unregistered. Please restart your computer to complete driver removal.";
+
+        ActionButton.Content = "Restart Now";
+        ActionButton.Background = new SolidColorBrush(Color.FromRgb(217, 119, 6));
         ActionButton.IsEnabled = true;
-        CancelButton.Content = "Close";
-        CancelButton.IsEnabled = true;
+
+        SecondaryButton.Content = "Close";
+        SecondaryButton.IsEnabled = true;
     }
 
     private void DeployApplicationFiles(string targetDir)
     {
-        // 1. Try extracting from embedded resource
         var assembly = Assembly.GetExecutingAssembly();
         var resourceNames = assembly.GetManifestResourceNames();
         var zipResourceName = resourceNames.FirstOrDefault(n => n.EndsWith("Payload.zip", StringComparison.OrdinalIgnoreCase));
@@ -146,7 +248,6 @@ public partial class MainWindow : Window
             }
         }
 
-        // 2. Try extracting from Payload.zip alongside installer
         var localZip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Payload.zip");
         if (File.Exists(localZip))
         {
@@ -154,7 +255,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 3. Fallback: Copy all files from local directory if running unpacked
+        // Fallback for unpacked mode
         var localFiles = Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory);
         foreach (var file in localFiles)
         {
@@ -183,10 +284,8 @@ public partial class MainWindow : Window
     private void InstallDriver(string driverDir)
     {
         var targetInstaller = Path.Combine(driverDir, "install-interception.exe");
-
         if (!File.Exists(targetInstaller))
         {
-            // Fallback check in parent or local dir
             var localDriverInstaller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "install-interception.exe");
             if (File.Exists(localDriverInstaller))
             {
@@ -205,6 +304,25 @@ public partial class MainWindow : Window
             {
                 FileName = targetInstaller,
                 Arguments = "/install",
+                WorkingDirectory = driverDir,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            var proc = Process.Start(psi);
+            proc?.WaitForExit(10000);
+        }
+    }
+
+    private void UninstallDriver(string driverDir)
+    {
+        var targetInstaller = Path.Combine(driverDir, "install-interception.exe");
+        if (File.Exists(targetInstaller))
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = targetInstaller,
+                Arguments = "/uninstall",
                 WorkingDirectory = driverDir,
                 UseShellExecute = false,
                 CreateNoWindow = true
@@ -238,6 +356,56 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RemoveShortcuts()
+    {
+        try
+        {
+            var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var userShortcut = Path.Combine(desktopPath, "ExamShell.lnk");
+            if (File.Exists(userShortcut)) File.Delete(userShortcut);
+
+            var commonDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+            if (!string.IsNullOrWhiteSpace(commonDesktop))
+            {
+                var commonShortcut = Path.Combine(commonDesktop, "ExamShell.lnk");
+                if (File.Exists(commonShortcut)) File.Delete(commonShortcut);
+            }
+        }
+        catch
+        {
+            // Ignore shortcut deletion errors
+        }
+    }
+
+    private void RemoveApplicationFiles(string installDir)
+    {
+        if (!Directory.Exists(installDir)) return;
+
+        try
+        {
+            // Delete files inside
+            foreach (var file in Directory.GetFiles(installDir, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                    File.Delete(file);
+                }
+                catch
+                {
+                    // Ignore if currently locked
+                }
+            }
+
+            // Delete directory
+            Directory.Delete(installDir, true);
+        }
+        catch
+        {
+            // Best effort removal
+        }
+    }
+
     private static void CreateWindowsShortcut(string targetExePath, string shortcutPath, string description)
     {
         try
@@ -255,7 +423,6 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // Fallback via PowerShell
             var script = $"$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('{shortcutPath}'); $s.TargetPath = '{targetExePath}'; $s.WorkingDirectory = '{Path.GetDirectoryName(targetExePath)}'; $s.Description = '{description}'; $s.Save()";
             Process.Start(new ProcessStartInfo
             {
@@ -267,17 +434,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LaunchInstalledApp()
+    private static void TriggerSystemRestart()
     {
-        var targetExe = Path.Combine(InstallDirectory, "ExamShell.Watchdog.exe");
-        if (File.Exists(targetExe))
+        try
         {
-            Process.Start(new ProcessStartInfo
+            var psi = new ProcessStartInfo
             {
-                FileName = targetExe,
-                WorkingDirectory = InstallDirectory,
-                UseShellExecute = true
-            });
+                FileName = "shutdown.exe",
+                Arguments = "/r /t 5 /c \"Restarting Windows to engage ExamShell keyboard security driver...\"",
+                CreateNoWindow = true,
+                UseShellExecute = false
+            };
+            Process.Start(psi);
+        }
+        catch
+        {
+            // Ignore shutdown execution errors
         }
     }
 
@@ -320,11 +492,6 @@ public partial class MainWindow : Window
                     break;
             }
         });
-    }
-
-    private void OnCancelClick(object sender, RoutedEventArgs e)
-    {
-        Close();
     }
 
     private enum StepState

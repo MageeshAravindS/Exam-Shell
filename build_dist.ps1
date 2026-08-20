@@ -132,6 +132,41 @@ ExamShell.Watchdog.exe --allow-vm %*
 "@
 Set-Content -Path (Join-Path $distDir "Run-VmMode.bat") -Value $vmBat
 
+# Driver & App Uninstaller Script (Uninstall.bat)
+$uninstallBat = @"
+@echo off
+:: ExamShell Complete Uninstaller
+:: Must be run as Administrator
+echo ===================================================
+echo     Uninstalling ExamShell and Security Drivers
+echo ===================================================
+echo.
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo [ERROR] Administrator privileges required.
+    echo Please right-click this script and select 'Run as administrator'.
+    pause
+    exit /b 1
+)
+
+echo [1/3] Unregistering Interception kernel filter driver...
+if exist "%~dp0driver\install-interception.exe" (
+    cd /d "%~dp0driver"
+    install-interception.exe /uninstall
+)
+
+echo [2/3] Removing desktop shortcuts...
+if exist "%USERPROFILE%\Desktop\ExamShell.lnk" del /f /q "%USERPROFILE%\Desktop\ExamShell.lnk"
+if exist "%PUBLIC%\Desktop\ExamShell.lnk" del /f /q "%PUBLIC%\Desktop\ExamShell.lnk"
+
+echo [3/3] Driver uninstallation completed.
+echo.
+echo NOTE: A computer restart is recommended to complete driver removal from kernel memory.
+echo.
+pause
+"@
+Set-Content -Path (Join-Path $distDir "Uninstall.bat") -Value $uninstallBat
+
 # 5. Zip Release Payload for Embedding into Installer
 Write-Host "`n[5/6] Creating release payload archive (Payload.zip)..." -ForegroundColor Green
 
