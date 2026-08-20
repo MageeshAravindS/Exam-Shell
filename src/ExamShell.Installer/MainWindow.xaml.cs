@@ -3,7 +3,9 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Win32;
 using ExamShell.Core.Security;
 
 namespace ExamShell.Installer;
@@ -11,6 +13,8 @@ namespace ExamShell.Installer;
 [SupportedOSPlatform("windows")]
 public partial class MainWindow : Window
 {
+    private const string UninstallRegKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExamShell";
+
     private static readonly string InstallDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         "ExamShell"
@@ -68,7 +72,6 @@ public partial class MainWindow : Window
         {
             if (!_isUninstallMode)
             {
-                // Restart Now
                 TriggerSystemRestart();
             }
             Close();
@@ -156,11 +159,15 @@ public partial class MainWindow : Window
         }
         InstallProgressBar.Value = 85;
 
-        // STEP 4: Create Desktop & Start Menu Shortcuts
+        // STEP 4: Create Desktop & Start Menu Shortcuts & Register Uninstaller
         UpdateStep(4, StepState.InProgress, "Creating shortcuts...");
-        StatusMessage.Text = "Creating Desktop shortcuts...";
+        StatusMessage.Text = "Creating Desktop shortcuts and registering uninstaller...";
 
-        await Task.Run(() => CreateShortcuts(InstallDirectory));
+        await Task.Run(() =>
+        {
+            CreateShortcuts(InstallDirectory);
+            RegisterControlPanelUninstaller(InstallDirectory);
+        });
         UpdateStep(4, StepState.Completed, "Created");
         InstallProgressBar.Value = 100;
 
@@ -185,6 +192,9 @@ public partial class MainWindow : Window
     private async Task RunUninstallationWorkflowAsync()
     {
         var driverDir = Path.Combine(InstallDirectory, "driver");
+
+        // Terminate any running ExamShell processes before deleting
+        KillRunningExamShellProcesses();
 
         // STEP 1: Uninstall Interception Driver
         UpdateStep(1, StepState.InProgress, "Uninstalling driver...");
@@ -211,7 +221,9 @@ public partial class MainWindow : Window
         UpdateStep(3, StepState.Completed, "Removed");
         InstallProgressBar.Value = 90;
 
-        // STEP 4: Cleanup
+        // STEP 4: Cleanup Registry
+        UpdateStep(4, StepState.InProgress, "Cleaning registry...");
+        await Task.Run(UnregisterControlPanelUninstaller);
         UpdateStep(4, StepState.Completed, "Cleaned");
         InstallProgressBar.Value = 100;
 
@@ -244,60 +256,36 @@ public partial class MainWindow : Window
             {
                 using var archive = new ZipArchive(resourceStream, ZipArchiveMode.Read);
                 archive.ExtractToDirectory(targetDir, overwriteFiles: true);
-                return;
             }
         }
-
-        var localZip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Payload.zip");
-        if (File.Exists(localZip))
+        else
         {
-            ZipFile.ExtractToDirectory(localZip, targetDir, overwriteFiles: true);
-            return;
-        }
-
-        // Fallback for unpacked mode
-        var localFiles = Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory);
-        foreach (var file in localFiles)
-        {
-            var fileName = Path.GetFileName(file);
-            if (!fileName.Equals("ExamShell-Setup.exe", StringComparison.OrdinalIgnoreCase) &&
-                !fileName.Equals("ExamShell.Installer.exe", StringComparison.OrdinalIgnoreCase))
+            var localZip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Payload.zip");
+            if (File.Exists(localZip))
             {
-                var dest = Path.Combine(targetDir, fileName);
-                File.Copy(file, dest, true);
+                ZipFile.ExtractToDirectory(localZip, targetDir, overwriteFiles: true);
             }
         }
 
-        var localDriverDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver");
-        if (Directory.Exists(localDriverDir))
+        // Copy current installer to C:\Program Files\ExamShell\Uninstall-ExamShell.exe for Control Panel
+        try
         {
-            var targetDriverDir = Path.Combine(targetDir, "driver");
-            Directory.CreateDirectory(targetDriverDir);
-            foreach (var file in Directory.GetFiles(localDriverDir))
+            var currentExe = Environment.ProcessPath ?? Assembly.GetExecutingAssembly().Location;
+            if (File.Exists(currentExe))
             {
-                var dest = Path.Combine(targetDriverDir, Path.GetFileName(file));
-                File.Copy(file, dest, true);
+                var uninstallerPath = Path.Combine(targetDir, "Uninstall-ExamShell.exe");
+                File.Copy(currentExe, uninstallerPath, true);
             }
+        }
+        catch
+        {
+            // Ignore if copy fails
         }
     }
 
     private void InstallDriver(string driverDir)
     {
         var targetInstaller = Path.Combine(driverDir, "install-interception.exe");
-        if (!File.Exists(targetInstaller))
-        {
-            var localDriverInstaller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "install-interception.exe");
-            if (File.Exists(localDriverInstaller))
-            {
-                File.Copy(localDriverInstaller, targetInstaller, true);
-                var localDriverDll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "interception.dll");
-                if (File.Exists(localDriverDll))
-                {
-                    File.Copy(localDriverDll, Path.Combine(driverDir, "interception.dll"), true);
-                }
-            }
-        }
-
         if (File.Exists(targetInstaller))
         {
             var psi = new ProcessStartInfo
@@ -330,6 +318,71 @@ public partial class MainWindow : Window
 
             var proc = Process.Start(psi);
             proc?.WaitForExit(10000);
+        }
+    }
+
+    private void RegisterControlPanelUninstaller(string installDir)
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.CreateSubKey(UninstallRegKey);
+            if (key != null)
+            {
+                var uninstallerExe = Path.Combine(installDir, "Uninstall-ExamShell.exe");
+                var watchdogExe = Path.Combine(installDir, "ExamShell.Watchdog.exe");
+
+                key.SetValue("DisplayName", "ExamShell Secure Exam Browser");
+                key.SetValue("DisplayVersion", "1.0.0");
+                key.SetValue("Publisher", "ExamShell");
+                key.SetValue("InstallLocation", installDir);
+                key.SetValue("UninstallString", $"\"{uninstallerExe}\" --uninstall");
+                key.SetValue("QuietUninstallString", $"\"{uninstallerExe}\" --uninstall /quiet");
+                key.SetValue("DisplayIcon", $"{watchdogExe},0");
+                key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                key.SetValue("EstimatedSize", 230000, RegistryValueKind.DWord);
+            }
+        }
+        catch
+        {
+            // Ignore registry write permissions if non-elevated
+        }
+    }
+
+    private void UnregisterControlPanelUninstaller()
+    {
+        try
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(UninstallRegKey, false);
+        }
+        catch
+        {
+            // Ignore if key doesn't exist
+        }
+    }
+
+    private void KillRunningExamShellProcesses()
+    {
+        var processNames = new[] { "ExamShell.App", "ExamShell.Watchdog", "ExamShell.Cli" };
+        foreach (var name in processNames)
+        {
+            try
+            {
+                foreach (var proc in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        proc.Kill();
+                        proc.WaitForExit(2000);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch
+            {
+            }
         }
     }
 
@@ -381,9 +434,9 @@ public partial class MainWindow : Window
     {
         if (!Directory.Exists(installDir)) return;
 
+        // Try direct deletion first
         try
         {
-            // Delete files inside
             foreach (var file in Directory.GetFiles(installDir, "*", SearchOption.AllDirectories))
             {
                 try
@@ -393,16 +446,28 @@ public partial class MainWindow : Window
                 }
                 catch
                 {
-                    // Ignore if currently locked
                 }
             }
 
-            // Delete directory
             Directory.Delete(installDir, true);
         }
         catch
         {
-            // Best effort removal
+            // If any file was locked, invoke PowerShell worker to force delete after process release
+            try
+            {
+                var purgeScript = $"Start-Sleep -Milliseconds 800; Remove-Item -Path '{installDir}' -Recurse -Force -ErrorAction SilentlyContinue";
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = $"-NoProfile -NonInteractive -Command \"{purgeScript}\"",
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                });
+            }
+            catch
+            {
+            }
         }
     }
 
