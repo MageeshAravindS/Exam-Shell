@@ -17,4 +17,8 @@
     <Using Include="System.IO" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Payload.zip" Condition="Exists('Payload.zip')" />
+  </ItemGroup>
+
 </Project>

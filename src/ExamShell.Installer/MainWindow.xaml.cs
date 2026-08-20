@@ -56,18 +56,29 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(driverDir);
 
         // ==========================================
-        // STEP 1: Install Interception Driver
+        // STEP 1: Deploy Application Files & Drivers
         // ==========================================
-        UpdateStep(1, StepState.InProgress, "Installing driver...");
-        InstallProgressBar.Value = 15;
-        StatusMessage.Text = "Registering Interception keyboard filter driver with Windows...";
+        UpdateStep(3, StepState.InProgress, "Extracting payload...");
+        InstallProgressBar.Value = 10;
+        StatusMessage.Text = "Extracting ExamShell application binaries, drivers, and configuration...";
 
-        await Task.Run(() => ExtractAndInstallDriver(driverDir));
-        UpdateStep(1, StepState.Completed, "Installed");
+        await Task.Run(() => DeployApplicationFiles(InstallDirectory));
+        UpdateStep(3, StepState.Completed, "Deployed");
         InstallProgressBar.Value = 35;
 
         // ==========================================
-        // STEP 2: Verify / Install WebView2 Runtime
+        // STEP 2: Install Interception Kernel Driver
+        // ==========================================
+        UpdateStep(1, StepState.InProgress, "Installing driver...");
+        InstallProgressBar.Value = 45;
+        StatusMessage.Text = "Registering Interception keyboard filter driver with Windows...";
+
+        await Task.Run(() => InstallDriver(driverDir));
+        UpdateStep(1, StepState.Completed, "Installed");
+        InstallProgressBar.Value = 65;
+
+        // ==========================================
+        // STEP 3: Verify / Install WebView2 Runtime
         // ==========================================
         UpdateStep(2, StepState.InProgress, "Verifying WebView2...");
         StatusMessage.Text = "Checking Microsoft Edge WebView2 runtime availability...";
@@ -91,20 +102,10 @@ public partial class MainWindow : Window
         {
             UpdateStep(2, StepState.Completed, "Already Present");
         }
-        InstallProgressBar.Value = 65;
-
-        // ==========================================
-        // STEP 3: Deploy Application Payload
-        // ==========================================
-        UpdateStep(3, StepState.InProgress, "Deploying files...");
-        StatusMessage.Text = "Deploying ExamShell binaries and signed configuration...";
-
-        await Task.Run(() => DeployApplicationFiles(InstallDirectory));
-        UpdateStep(3, StepState.Completed, "Deployed");
         InstallProgressBar.Value = 85;
 
         // ==========================================
-        // STEP 4: Create Desktop Shortcut
+        // STEP 4: Create Desktop & Start Menu Shortcuts
         // ==========================================
         UpdateStep(4, StepState.InProgress, "Creating shortcuts...");
         StatusMessage.Text = "Creating Desktop shortcuts...";
@@ -127,22 +128,77 @@ public partial class MainWindow : Window
         CancelButton.IsEnabled = true;
     }
 
-    private void ExtractAndInstallDriver(string driverDir)
+    private void DeployApplicationFiles(string targetDir)
     {
-        // Check for local driver files in same folder or extract from embedded resource
-        var localDriverInstaller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "install-interception.exe");
-        var localDriverDll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "interception.dll");
+        // 1. Try extracting from embedded resource
+        var assembly = Assembly.GetExecutingAssembly();
+        var resourceNames = assembly.GetManifestResourceNames();
+        var zipResourceName = resourceNames.FirstOrDefault(n => n.EndsWith("Payload.zip", StringComparison.OrdinalIgnoreCase));
 
-        var targetInstaller = Path.Combine(driverDir, "install-interception.exe");
-        var targetDll = Path.Combine(driverDir, "interception.dll");
-
-        if (File.Exists(localDriverInstaller) && File.Exists(localDriverDll))
+        if (!string.IsNullOrEmpty(zipResourceName))
         {
-            File.Copy(localDriverInstaller, targetInstaller, true);
-            File.Copy(localDriverDll, targetDll, true);
+            using var resourceStream = assembly.GetManifestResourceStream(zipResourceName);
+            if (resourceStream != null)
+            {
+                using var archive = new ZipArchive(resourceStream, ZipArchiveMode.Read);
+                archive.ExtractToDirectory(targetDir, overwriteFiles: true);
+                return;
+            }
         }
 
-        // Execute install-interception.exe /install
+        // 2. Try extracting from Payload.zip alongside installer
+        var localZip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Payload.zip");
+        if (File.Exists(localZip))
+        {
+            ZipFile.ExtractToDirectory(localZip, targetDir, overwriteFiles: true);
+            return;
+        }
+
+        // 3. Fallback: Copy all files from local directory if running unpacked
+        var localFiles = Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory);
+        foreach (var file in localFiles)
+        {
+            var fileName = Path.GetFileName(file);
+            if (!fileName.Equals("ExamShell-Setup.exe", StringComparison.OrdinalIgnoreCase) &&
+                !fileName.Equals("ExamShell.Installer.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                var dest = Path.Combine(targetDir, fileName);
+                File.Copy(file, dest, true);
+            }
+        }
+
+        var localDriverDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver");
+        if (Directory.Exists(localDriverDir))
+        {
+            var targetDriverDir = Path.Combine(targetDir, "driver");
+            Directory.CreateDirectory(targetDriverDir);
+            foreach (var file in Directory.GetFiles(localDriverDir))
+            {
+                var dest = Path.Combine(targetDriverDir, Path.GetFileName(file));
+                File.Copy(file, dest, true);
+            }
+        }
+    }
+
+    private void InstallDriver(string driverDir)
+    {
+        var targetInstaller = Path.Combine(driverDir, "install-interception.exe");
+
+        if (!File.Exists(targetInstaller))
+        {
+            // Fallback check in parent or local dir
+            var localDriverInstaller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "install-interception.exe");
+            if (File.Exists(localDriverInstaller))
+            {
+                File.Copy(localDriverInstaller, targetInstaller, true);
+                var localDriverDll = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "driver", "interception.dll");
+                if (File.Exists(localDriverDll))
+                {
+                    File.Copy(localDriverDll, Path.Combine(driverDir, "interception.dll"), true);
+                }
+            }
+        }
+
         if (File.Exists(targetInstaller))
         {
             var psi = new ProcessStartInfo
@@ -159,61 +215,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void DeployApplicationFiles(string targetDir)
-    {
-        var exePath = Environment.ProcessPath ?? Assembly.GetExecutingAssembly().Location;
-
-        // 1. Check if payload is embedded as an overlay in the executable
-        if (File.Exists(exePath))
-        {
-            try
-            {
-                using var stream = File.Open(exePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-                if (archive.Entries.Count > 0)
-                {
-                    archive.ExtractToDirectory(targetDir, overwriteFiles: true);
-                    return;
-                }
-            }
-            catch
-            {
-                // Not an overlay or invalid zip stream, proceed to fallback
-            }
-        }
-
-        // 2. Fallback: Check for local Payload.zip alongside installer
-        var localZip = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Payload.zip");
-        if (File.Exists(localZip))
-        {
-            ZipFile.ExtractToDirectory(localZip, targetDir, overwriteFiles: true);
-            return;
-        }
-
-        // 3. Fallback: Copy from local directory if running alongside release files
-        var filesToCopy = new[]
-        {
-            "ExamShell.Watchdog.exe",
-            "ExamShell.App.exe",
-            "ExamShell.Cli.exe",
-            "interception.dll",
-            "ExamShellConfig.json",
-            "Run-ExamShell.bat",
-            "Run-DevMode.bat",
-            "Run-VmMode.bat"
-        };
-
-        foreach (var file in filesToCopy)
-        {
-            var src = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, file);
-            if (File.Exists(src))
-            {
-                var dest = Path.Combine(targetDir, file);
-                File.Copy(src, dest, true);
-            }
-        }
-    }
-
     private void CreateShortcuts(string installDir)
     {
         var targetExe = Path.Combine(installDir, "ExamShell.Watchdog.exe");
@@ -222,7 +223,6 @@ public partial class MainWindow : Window
 
         CreateWindowsShortcut(targetExe, shortcutPath, "ExamShell Secure Exam Browser");
 
-        // Also create common desktop shortcut if accessible
         try
         {
             var commonDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);

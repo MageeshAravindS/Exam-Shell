@@ -129,11 +129,22 @@ ExamShell.Watchdog.exe --allow-vm %*
 "@
 Set-Content -Path (Join-Path $distDir "Run-VmMode.bat") -Value $vmBat
 
-# 5. Build Standalone Installer (ExamShell.Installer)
-Write-Host "`n[5/6] Building ExamShell.Installer runtime..." -ForegroundColor Green
+# 5. Zip Release Payload for Embedding into Installer
+Write-Host "`n[5/6] Creating release payload archive (Payload.zip)..." -ForegroundColor Green
 
 $installerDir = "$workspaceRoot\src\ExamShell.Installer"
-$installerOut = Join-Path $workspaceRoot "dist\installer-bin"
+$payloadZip = Join-Path $installerDir "Payload.zip"
+if (Test-Path $payloadZip) { Remove-Item $payloadZip -Force }
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($distDir, $payloadZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+Write-Host "Payload archive created: $([math]::Round((Get-Item $payloadZip).Length / 1MB, 2)) MB" -ForegroundColor Yellow
+
+# 6. Publish Standalone Installer with Embedded Payload
+Write-Host "`n[6/6] Publishing unified standalone installer (ExamShell-Setup.exe)..." -ForegroundColor Green
+
+$installerOut = Join-Path $workspaceRoot "dist\setup-out"
+if (Test-Path $installerOut) { Remove-Item $installerOut -Recurse -Force }
 
 dotnet publish "$installerDir\ExamShell.Installer.csproj" `
     -c Release `
@@ -143,30 +154,9 @@ dotnet publish "$installerDir\ExamShell.Installer.csproj" `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -o $installerOut
 
-# 6. Stream-Zip Payload and Attach Overlay
-Write-Host "`n[6/6] Packaging unified standalone installer (ExamShell-Setup.exe)..." -ForegroundColor Green
-
-$payloadZip = Join-Path $workspaceRoot "dist\Payload.zip"
-if (Test-Path $payloadZip) { Remove-Item $payloadZip -Force }
-
-# Stream compression via .NET ZipFile (fast, low memory)
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($distDir, $payloadZip, [System.IO.Compression.CompressionLevel]::Fastest, $false)
-
-# Create ExamShell-Setup.exe with payload overlay
-$rawInstaller = Join-Path $installerOut "ExamShell.Installer.exe"
-$installerBytes = [System.IO.File]::ReadAllBytes($rawInstaller)
-$zipBytes = [System.IO.File]::ReadAllBytes($payloadZip)
-$combinedBytes = New-Object byte[] ($installerBytes.Length + $zipBytes.Length)
-[System.Buffer]::BlockCopy($installerBytes, 0, $combinedBytes, 0, $installerBytes.Length)
-[System.Buffer]::BlockCopy($zipBytes, 0, $combinedBytes, $installerBytes.Length, $zipBytes.Length)
-
-[System.IO.File]::WriteAllBytes($setupExeRoot, $combinedBytes)
-Copy-Item $setupExeRoot (Join-Path $distDir "ExamShell-Setup.exe") -Force
-
-# Cleanup temp files
+Copy-Item (Join-Path $installerOut "ExamShell.Installer.exe") $setupExeRoot -Force
 Remove-Item $installerOut -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item $payloadZip -Force -ErrorAction SilentlyContinue
+if (Test-Path $payloadZip) { Remove-Item $payloadZip -Force }
 
 Write-Host "`n==============================================================" -ForegroundColor Cyan
 Write-Host "               Build Completed Successfully!                  " -ForegroundColor Cyan
