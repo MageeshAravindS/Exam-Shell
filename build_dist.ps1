@@ -39,17 +39,20 @@ dotnet publish "$workspaceRoot\src\ExamShell.Watchdog\ExamShell.Watchdog.csproj"
     -p:PublishSingleFile=false `
     -o $distDir
 
-# Publish App and Cli into same directory (sharing the runtime)
+# Publish App as self-contained
 dotnet publish "$workspaceRoot\src\ExamShell.App\ExamShell.App.csproj" `
     -c Release `
     -r win-x64 `
-    --self-contained false `
+    --self-contained true `
+    -p:PublishSingleFile=false `
     -o $distDir
 
+# Publish Cli as self-contained
 dotnet publish "$workspaceRoot\src\ExamShell.Cli\ExamShell.Cli.csproj" `
     -c Release `
     -r win-x64 `
-    --self-contained false `
+    --self-contained true `
+    -p:PublishSingleFile=false `
     -o $distDir
 
 # Clean unnecessary symbol and xml doc files from release
